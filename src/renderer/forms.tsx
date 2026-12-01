@@ -6,6 +6,7 @@ import {
 } from "react";
 import { Barcode } from "lucide-react";
 import { DraftNumberInput, Field } from "./components";
+import { notify } from "./dialogs";
 import type {
   Customer,
   LabelTemplate,
@@ -351,13 +352,16 @@ export function ProductForm({
       onSubmit={(e) => {
         e.preventDefault();
         if (duplicate)
-          return alert(`Barcode already belongs to ${duplicate.name}.`);
+          return notify(`Barcode already belongs to ${duplicate.name}.`, {
+            error: true,
+          });
         const action = (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
           "data-action",
         );
         if (action === "save-print" && !assignedPrinter)
-          return alert(
+          return notify(
             "Choose a saved label template that has an assigned label printer.",
+            { error: true },
           );
         const product = {
           ...v,

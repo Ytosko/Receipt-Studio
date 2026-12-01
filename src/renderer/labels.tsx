@@ -5,6 +5,7 @@ import bwipjs from "bwip-js/browser";
 import type { LabelElement, LabelTemplate } from "../../shared/schemas";
 import { bindProductLabel, findAvailableLabelPosition, sampleLabelProduct } from "../../shared/productLabel";
 import { DraftNumberInput, Empty, Field, Notice } from "./components";
+import { confirmAction, notify } from "./dialogs";
 import { useStore } from "./store";
 
 const now = () => new Date().toISOString();
@@ -106,8 +107,15 @@ export function LabelsPage() {
     }
   };
 
-  const create = () => {
-    if (draft && !saved && !confirm("Discard the unsaved label changes?")) return;
+  const discardChanges = () =>
+    confirmAction("Discard the unsaved label changes?", {
+      title: "Discard changes?",
+      confirmLabel: "Discard",
+      danger: true,
+    });
+
+  const create = async () => {
+    if (draft && !saved && !(await discardChanges())) return;
     const value: LabelTemplate = {
       id: crypto.randomUUID(),
       name: `Product price tag ${store.labels.length + 1}`,
@@ -131,7 +139,7 @@ export function LabelsPage() {
   const save = async () => {
     if (!draft) return;
     if (!draft.name.trim()) {
-      alert("Enter a template name before saving.");
+      notify("Enter a template name before saving.", { error: true });
       return;
     }
     const value = { ...draft, name: draft.name.trim(), updatedAt: now(), savedAt: now() };
@@ -141,8 +149,8 @@ export function LabelsPage() {
     setSaved(true);
   };
 
-  const chooseTemplate = (id: string) => {
-    if (!saved && !confirm("Discard the unsaved label changes?")) return;
+  const chooseTemplate = async (id: string) => {
+    if (!saved && !(await discardChanges())) return;
     const value = store.labels.find(label => label.id === id);
     if (!value) return;
     setSelectedId(value.id);
@@ -201,7 +209,7 @@ export function LabelsPage() {
     return <Empty
       title="No product label templates"
       detail="Create a price-tag template before printing labels from the Products page."
-      action={<button className="btn btn-primary" onClick={create}><Plus size={16} />Create product label</button>}
+      action={<button className="btn btn-primary" onClick={() => void create()}><Plus size={16} />Create product label</button>}
     />;
   }
 
@@ -225,14 +233,14 @@ export function LabelsPage() {
   return <div className="-m-7 h-[calc(100%+3.5rem)] min-h-[720px] flex flex-col">
     {notice && <Notice message={notice.message} error={notice.error} onClose={() => setNotice(undefined)} />}
     <header className="h-16 bg-white border-b flex items-center gap-3 px-5">
-      <select className="input !w-52" value={selectedId} onChange={event => chooseTemplate(event.target.value)}>
+      <select className="input !w-52" value={selectedId} onChange={event => void chooseTemplate(event.target.value)}>
         {!selectedId && <option value="">Unsaved new template</option>}
         {store.labels.map(label => <option key={label.id} value={label.id}>{label.name}{label.savedAt ? "" : " (needs saving)"}</option>)}
       </select>
       <input className="input !w-56 font-bold" value={draft.name} onChange={event => mutate(value => ({ ...value, name: event.target.value }))} />
       <span className={`text-xs ${saved ? "text-[#64746f]" : "text-[#a24d00] font-semibold"}`}>{saved ? "Saved locally" : "Unsaved changes"}</span>
       <button className="btn btn-primary ml-2" disabled={saved && isPersisted} onClick={() => void save()}>Save label</button>
-      <button className="btn" onClick={create}><Plus size={15} />New</button>
+      <button className="btn" onClick={() => void create()}><Plus size={15} />New</button>
       <div className="ml-auto flex items-center gap-2">
         <select className="input !w-52" aria-label="Assigned label printer" value={printerId} onChange={event => {
           const value = event.target.value;

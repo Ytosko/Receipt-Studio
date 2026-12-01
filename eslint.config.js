@@ -15,7 +15,9 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
-      "@typescript-eslint/no-explicit-any": "off"
+      "@typescript-eslint/no-explicit-any": "off",
+      // Native alert/confirm/prompt can lock up the Electron window on Windows; use ./dialogs instead.
+      "no-alert": "error"
     }
   }
 );

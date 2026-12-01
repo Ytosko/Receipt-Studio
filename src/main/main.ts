@@ -116,6 +116,10 @@ function createWindow() {
   else win.loadFile(path.join(dirname, "../../renderer/index.html"));
   win.once("ready-to-show", () => win.show());
 }
+// The window that sent an IPC request; used to own native dialogs so they
+// stay on top of the app instead of opening hidden behind it.
+const senderWindow = (event: Electron.IpcMainInvokeEvent) =>
+  BrowserWindow.fromWebContents(event.sender);
 function restoreMainWindowFocus(owner?: BrowserWindow | null) {
   if (!owner || owner.isDestroyed()) return;
   if (owner.isMinimized()) owner.restore();
@@ -219,6 +223,8 @@ async function printLines(
     BrowserWindow.getAllWindows().find((window) => window.isVisible());
   const win = new BrowserWindow({
     show: false,
+    // Owned by the app window so the Windows print dialog opens on top of it.
+    parent: owner ?? undefined,
     webPreferences: { sandbox: true },
   });
   await win.loadURL(
@@ -310,6 +316,8 @@ async function printLabelTemplate(
     BrowserWindow.getAllWindows().find((window) => window.isVisible());
   const win = new BrowserWindow({
     show: false,
+    // Owned by the app window so the Windows print dialog opens on top of it.
+    parent: owner ?? undefined,
     webPreferences: { sandbox: true },
   });
   await win.loadURL(
@@ -787,36 +795,49 @@ function registerIpc() {
     await log(`LABEL_TEST_OK printer=${printer.id} label=${label.id}`);
     return result;
   });
-  ipcMain.handle("sale:pdf", async (_, p) => {
+  ipcMain.handle("sale:pdf", async (event, p) => {
     const c = await getContext(z.string().parse(p.saleId)),
-      choice = await dialog.showSaveDialog({
+      options = {
         defaultPath: `receipt-${c.sale.receiptNumber}.pdf`,
         filters: [{ name: "PDF", extensions: ["pdf"] }],
-      });
+      },
+      owner = senderWindow(event),
+      choice = await (owner
+        ? dialog.showSaveDialog(owner, options)
+        : dialog.showSaveDialog(options));
     if (choice.canceled || !choice.filePath) return { canceled: true };
     const win = new BrowserWindow({
       show: false,
       webPreferences: { sandbox: true },
     });
-    await win.loadURL(
-      `data:text/html;charset=utf-8,${encodeURIComponent(`<style>@page{size:80mm auto;margin:3mm}body{font:12px monospace;width:72mm}</style>${linesToHtml(c.lines)}`)}`,
-    );
-    await writeFile(
-      choice.filePath,
-      await win.webContents.printToPDF({
-        pageSize: {
-          width: 80000,
-          height: Math.max(120000, c.lines.length * 7000),
-        },
-        printBackground: true,
-      }),
-    );
-    win.close();
+    try {
+      await win.loadURL(
+        `data:text/html;charset=utf-8,${encodeURIComponent(`<style>@page{size:80mm auto;margin:3mm}body{font:12px monospace;width:72mm}</style>${linesToHtml(c.lines)}`)}`,
+      );
+      await writeFile(
+        choice.filePath,
+        await win.webContents.printToPDF({
+          pageSize: {
+            width: 80000,
+            height: Math.max(120000, c.lines.length * 7000),
+          },
+          printBackground: true,
+        }),
+      );
+    } finally {
+      if (!win.isDestroyed()) win.destroy();
+    }
     return { path: choice.filePath };
   });
-  ipcMain.handle("backup:export", () => repo.exportBackup());
-  ipcMain.handle("backup:import", () => repo.importBackup());
-  ipcMain.handle("asset:choose-shop-logo", () => repo.chooseShopLogo());
+  ipcMain.handle("backup:export", (event) =>
+    repo.exportBackup(senderWindow(event)),
+  );
+  ipcMain.handle("backup:import", (event) =>
+    repo.importBackup(senderWindow(event)),
+  );
+  ipcMain.handle("asset:choose-shop-logo", (event) =>
+    repo.chooseShopLogo(senderWindow(event)),
+  );
   ipcMain.handle("asset:read-shop-logo", (_, p) =>
     repo.readShopLogo(z.string().parse(p.assetId)),
   );

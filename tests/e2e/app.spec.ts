@@ -129,8 +129,8 @@ test("first launch renders the setup workflow", async () => {
   await expect(page.getByText("Appearance", { exact: true })).toHaveCount(0);
   await page.getByLabel("Enable loyalty points").check();
   await page.getByLabel("Spend amount (USD)").fill("100");
-  page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "Save loyalty settings" }).click();
+  await expect(page.getByText("Loyalty settings saved.")).toBeVisible();
   await page.getByRole("link", { name: "New Sale" }).click();
   const productSearch = page.getByLabel("Product search or barcode scan");
   await expect(productSearch).toBeVisible();
@@ -171,6 +171,11 @@ test("first launch renders the setup workflow", async () => {
   await page
     .getByRole("option", { name: /Coffee Beans/ })
     .dispatchEvent("click");
+  await page.getByRole("button", { name: "Clear cart", exact: true }).click();
+  const clearCartDialog = page.getByRole("dialog", { name: "Clear cart?" });
+  await expect(clearCartDialog).toBeVisible();
+  await clearCartDialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(clearCartDialog).toHaveCount(0);
   await page.getByRole("button", { name: "Remove Coffee Beans" }).click();
   await page.getByLabel("Customer phone").fill("017");
   await page.keyboard.type("123456789012");
@@ -199,8 +204,8 @@ test("first launch renders the setup workflow", async () => {
   await expect(page.getByLabel("Amount paid")).toHaveValue("7500.50");
   await expect(page.getByText("Change due")).toBeVisible();
   await page.getByLabel("Customer phone").fill("01900000000");
-  page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "Complete without printing" }).click();
+  await expect(page.getByText("Sale completed.")).toBeVisible();
   await page.getByRole("link", { name: "Customers" }).click();
   await expect(
     page.getByRole("cell", { name: "01900000000" }).first(),
@@ -226,8 +231,8 @@ test("first launch renders the setup workflow", async () => {
   await page.getByRole("button", { name: "Refund" }).click();
   await page.getByLabel("Return quantity for Coffee Beans").fill("1");
   await page.getByLabel("Reason").fill("Customer return");
-  page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "Confirm refund" }).click();
+  await expect(page.getByText("Refund recorded.")).toBeVisible();
   await expect(page.getByText("refund", { exact: true }).first()).toBeVisible();
   await page.getByRole("link", { name: "New Sale" }).click();
   await page.getByLabel("Product search or barcode scan").fill("123456789012");
@@ -236,8 +241,8 @@ test("first launch renders the setup workflow", async () => {
   await page
     .getByRole("option", { name: /01900000000/ })
     .dispatchEvent("click");
-  page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "Complete without printing" }).click();
+  await expect(page.getByText("Sale completed.")).toBeVisible();
   await expect(page.getByText("Your cart is empty")).toBeVisible();
   await page.getByRole("link", { name: "Sales" }).click();
   const latestSaleRow = page
@@ -249,8 +254,8 @@ test("first launch renders the setup workflow", async () => {
   await page.getByLabel("Return quantity for Coffee Beans").fill("1");
   await page.getByLabel("Replacement product").selectOption({ index: 1 });
   await page.getByLabel("Reason").fill("Exchange");
-  page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "Confirm replacement" }).click();
+  await expect(page.getByText("Replacement recorded.")).toBeVisible();
   await expect(
     page.getByText("replacement", { exact: true }).first(),
   ).toBeVisible();

@@ -25,6 +25,7 @@ import {
 } from "../../shared/loyalty";
 import type { Customer, Product, Sale, SaleItem } from "../../shared/schemas";
 import { DraftNumberInput, Empty, Modal } from "./components";
+import { confirmAction, notify } from "./dialogs";
 import { ReceiptPreview } from "./receiptPreview";
 import { useStore } from "./store";
 import { CustomerForm } from "./forms";
@@ -46,11 +47,15 @@ export function SalePage() {
     setTabs((value) => [...value, tab]);
     setActiveId(tab.id);
   };
-  const closeTab = (tab: SaleTab) => {
+  const closeTab = async (tab: SaleTab) => {
     if (tabs.length === 1) return;
     if (
       dirty[tab.id] &&
-      !confirm(`Close Sale ${tab.number} and discard its cart?`)
+      !(await confirmAction(`Close Sale ${tab.number} and discard its cart?`, {
+        title: "Discard cart?",
+        confirmLabel: "Close sale",
+        danger: true,
+      }))
     )
       return;
     const index = tabs.findIndex((value) => value.id === tab.id),
@@ -89,7 +94,7 @@ export function SalePage() {
                 className="rounded p-0.5 hover:bg-black/10"
                 onClick={(event) => {
                   event.stopPropagation();
-                  closeTab(tab);
+                  void closeTab(tab);
                 }}
               >
                 <X size={14} />
@@ -390,11 +395,14 @@ function SaleWorkspace({
     createdAt: now(),
   };
   const complete = async (print: boolean) => {
-    if (!shop) return alert("Create a shop first.");
+    if (!shop) return notify("Create a shop first.", { error: true });
     if (!checkoutPhone)
-      return alert("Enter or select a customer phone number.");
-    if (!templateId) return alert("Create or select a receipt template.");
-    if (!items.length) return alert("Add at least one item.");
+      return notify("Enter or select a customer phone number.", {
+        error: true,
+      });
+    if (!templateId)
+      return notify("Create or select a receipt template.", { error: true });
+    if (!items.length) return notify("Add at least one item.", { error: true });
     setBusy(true);
     try {
       let saleCustomer = customer || exactCustomer;
@@ -429,15 +437,17 @@ function SaleWorkspace({
       setCustomerQuery("");
       setPointsInput(0);
       setPointsRedeemed(0);
-      alert(
+      const printFailed = print && !result.print?.ok;
+      notify(
         print
-          ? result.print?.ok
-            ? "Sale saved and print data sent."
-            : "Sale saved, but printing failed: " + result.print?.message
+          ? printFailed
+            ? "Sale saved, but printing failed: " + result.print?.message
+            : "Sale saved and print data sent."
           : "Sale completed.",
+        { error: printFailed },
       );
     } catch (e: any) {
-      alert(e.message);
+      notify(e.message, { error: true });
     } finally {
       setBusy(false);
     }
@@ -458,9 +468,17 @@ function SaleWorkspace({
             </span>
             <button
               className="text-sm text-[#9a3d35]"
-              onClick={() =>
-                items.length && confirm("Clear this cart?") && setItems([])
-              }
+              onClick={async () => {
+                if (
+                  items.length &&
+                  (await confirmAction("Remove every item from this cart?", {
+                    title: "Clear cart?",
+                    confirmLabel: "Clear cart",
+                    danger: true,
+                  }))
+                )
+                  setItems([]);
+              }}
             >
               Clear cart
             </button>
@@ -1246,9 +1264,9 @@ export function SalesPage() {
                     try {
                       await window.receiptStudio.printSale(view.id);
                       await s.load();
-                      alert("Print data sent.");
+                      notify("Print data sent.");
                     } catch (e: any) {
-                      alert(e.message);
+                      notify(e.message, { error: true });
                     }
                   }}
                 >
@@ -1353,10 +1371,12 @@ function ReturnModal({
     .filter(([, quantity]) => quantity > 0)
     .map(([saleItemId, quantity]) => ({ saleItemId, quantity }));
   const submit = async () => {
-    if (!selected.length) return alert("Select at least one returned item.");
-    if (!reason.trim()) return alert("Enter a return reason.");
+    if (!selected.length)
+      return notify("Select at least one returned item.", { error: true });
+    if (!reason.trim())
+      return notify("Enter a return reason.", { error: true });
     if (mode === "replacement" && !productId)
-      return alert("Choose a replacement product.");
+      return notify("Choose a replacement product.", { error: true });
     setBusy(true);
     try {
       const base = {
@@ -1373,9 +1393,9 @@ function ReturnModal({
           replacementItems: [{ productId, quantity: replacementQuantity }],
         });
       await onDone();
-      alert(mode === "refund" ? "Refund recorded." : "Replacement recorded.");
+      notify(mode === "refund" ? "Refund recorded." : "Replacement recorded.");
     } catch (e: any) {
-      alert(e.message);
+      notify(e.message, { error: true });
     } finally {
       setBusy(false);
     }

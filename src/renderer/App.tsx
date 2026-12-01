@@ -6,6 +6,7 @@ import { Dashboard, EntityPage, SettingsPage } from "./pages";
 import { SalePage, SalesPage } from "./sale";
 import { TemplatePage } from "./template";
 import { ShopForm } from "./forms";
+import { DialogHost } from "./dialogHost";
 import { starterTemplate } from "../../shared/defaults";
 const LabelsPage=lazy(()=>import("./labels").then(module=>({default:module.LabelsPage})));
 const nav=[["/","Dashboard",Gauge],["/sale","New Sale",ShoppingCart],["/sales","Sales",ReceiptText],["/products","Products",Package],["/customers","Customers",Users],["/shops","Shops",Store],["/templates","Receipt Templates",FileText],["/labels","Label Templates",Tags],["/printers","Printers",Printer],["/settings","Settings",SettingsIcon]] as const;
@@ -32,6 +33,6 @@ export default function App(){
   </aside>
   <main className="flex-1 min-w-0 flex flex-col"><header className="h-[68px] bg-[#faf9f5] border-b border-[#deded6] flex items-center justify-between px-7 no-print"><div><p className="text-xs text-[#7c8581]">WORKSPACE</p><p className="font-bold">{active?.name||"No shop configured"}</p></div><button className="btn btn-primary" onClick={()=>navigate("/sale")}><Plus size={17}/>New sale</button></header>
    <div className="flex-1 overflow-auto p-7 scrollbar"><Routes><Route path="/" element={<Dashboard/>}/><Route path="/sale" element={<SalePage/>}/><Route path="/sales" element={<SalesPage/>}/><Route path="/products" element={<EntityPage kind="products"/>}/><Route path="/customers" element={<EntityPage kind="customers"/>}/><Route path="/shops" element={<EntityPage kind="shops"/>}/><Route path="/templates" element={<TemplatePage/>}/><Route path="/labels" element={<Suspense fallback={<div className="p-10 text-center">Loading label designer…</div>}><LabelsPage/></Suspense>}/><Route path="/printers" element={<EntityPage kind="printers"/>}/><Route path="/settings" element={<SettingsPage/>}/></Routes></div>
-  </main><Setup/>
+  </main><Setup/><DialogHost/>
  </div>
 }

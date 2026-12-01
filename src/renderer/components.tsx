@@ -18,21 +18,28 @@ export const Field = ({
     {children}
   </label>
 );
+// Open modals, newest last, so Escape only closes the topmost one.
+const openModals: symbol[] = [];
 export function Modal({
   title,
   onClose,
   children,
   wide = false,
+  top = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  /** Render above other overlays (used for confirmations). */
+  top?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null),
     closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
+    const token = Symbol("modal");
+    openModals.push(token);
     const previous =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
@@ -47,7 +54,7 @@ export function Modal({
       (preferred || first)?.focus();
     });
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && openModals.at(-1) === token) {
         event.preventDefault();
         closeRef.current();
       }
@@ -56,12 +63,13 @@ export function Modal({
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("keydown", onKey);
+      openModals.splice(openModals.indexOf(token), 1);
       if (previous?.isConnected) requestAnimationFrame(() => previous.focus());
     };
   }, []);
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0c1816aa] backdrop-blur-sm flex items-center justify-center p-6"
+      className={`fixed inset-0 ${top ? "z-[70]" : "z-50"} bg-[#0c1816aa] backdrop-blur-sm flex items-center justify-center p-6`}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
@@ -126,7 +134,9 @@ export function Notice({
   return (
     <div
       role={error ? "alert" : "status"}
-      className={`fixed z-[80] right-6 bottom-6 max-w-md rounded-xl border px-4 py-3 shadow-2xl flex items-start gap-3 ${error ? "bg-[#fff0ee] border-[#e3aaa3] text-[#7f2f28]" : "bg-[#edf8f3] border-[#a9d6c6] text-[#174f43]"}`}
+      // Sits in the empty middle of the top header (centred on the main area,
+      // past the 238px sidebar) so it never covers checkout or dialog buttons.
+      className={`fixed z-[80] top-2.5 left-[calc(50%+119px)] -translate-x-1/2 w-max max-w-md rounded-xl border px-4 py-3 shadow-2xl flex items-start gap-3 ${error ? "bg-[#fff0ee] border-[#e3aaa3] text-[#7f2f28]" : "bg-[#edf8f3] border-[#a9d6c6] text-[#174f43]"}`}
     >
       <span className="text-sm font-semibold flex-1">{message}</span>
       <button

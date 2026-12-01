@@ -1,9 +1,15 @@
-import { app, dialog } from "electron";
+import { app, dialog, type BrowserWindow, type OpenDialogOptions, type SaveDialogOptions } from "electron";
 import { mkdir, readFile, rename, writeFile, copyFile, readdir, rm, cp } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { collections, customerSchema, labelTemplateSchema, printerSchema, productSchema, saleSchema, settingsSchema, shopSchema, templateSchema, type Collection } from "../../../shared/schemas.js";
 import { createUniqueReceiptNumber } from "../../../shared/receiptNumber.js";
+
+// Attach file dialogs to the app window so they can never open hidden behind it.
+const showSave = (parent: BrowserWindow | null | undefined, options: SaveDialogOptions) =>
+  parent ? dialog.showSaveDialog(parent, options) : dialog.showSaveDialog(options);
+const showOpen = (parent: BrowserWindow | null | undefined, options: OpenDialogOptions) =>
+  parent ? dialog.showOpenDialog(parent, options) : dialog.showOpenDialog(options);
 
 const schemas: Record<Collection, z.ZodType> = {
   shops: z.array(shopSchema), products: z.array(productSchema), customers: z.array(customerSchema),
@@ -63,15 +69,15 @@ export class Repository {
     shop.nextReceiptNumber += 1; shop.updatedAt = new Date().toISOString();
     await this.save("shops", shops); return value;
   }
-  async exportBackup() {
-    const choice = await dialog.showSaveDialog({ title: "Export Receipt Studio backup", defaultPath: `receipt-studio-backup-${new Date().toISOString().slice(0,10)}` });
+  async exportBackup(parent?: BrowserWindow | null) {
+    const choice = await showSave(parent, { title: "Export Receipt Studio backup", defaultPath: `receipt-studio-backup-${new Date().toISOString().slice(0,10)}` });
     if (choice.canceled || !choice.filePath) return { canceled: true };
     await cp(this.root, choice.filePath, { recursive: true });
     await cp(this.assets, path.join(choice.filePath, "assets"), { recursive: true });
     return { canceled: false, path: choice.filePath };
   }
-  async importBackup() {
-    const choice = await dialog.showOpenDialog({ title: "Import Receipt Studio backup", properties: ["openDirectory"] });
+  async importBackup(parent?: BrowserWindow | null) {
+    const choice = await showOpen(parent, { title: "Import Receipt Studio backup", properties: ["openDirectory"] });
     if (choice.canceled) return { canceled: true };
     const source = choice.filePaths[0];
     for (const name of collections) {
@@ -89,8 +95,8 @@ export class Repository {
     const entries = (await readdir(this.backups, { withFileTypes: true })).filter(e => e.isDirectory() && e.name.startsWith("auto-")).sort((a,b) => b.name.localeCompare(a.name));
     for (const old of entries.slice(10)) await rm(path.join(this.backups, old.name), { recursive: true, force: true });
   }
-  async chooseShopLogo() {
-    const choice = await dialog.showOpenDialog({
+  async chooseShopLogo(parent?: BrowserWindow | null) {
+    const choice = await showOpen(parent, {
       title: "Choose shop logo",
       properties: ["openFile"],
       filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }]

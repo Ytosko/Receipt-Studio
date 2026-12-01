@@ -15,6 +15,7 @@ import { formatMoney } from "../../shared/money";
 import type { Product, Shop } from "../../shared/schemas";
 import { DraftNumberInput, Empty, Modal, Notice, Stat } from "./components";
 import { CustomerForm, PrinterForm, ProductForm, ShopForm } from "./forms";
+import { confirmAction, notify } from "./dialogs";
 import { RapidStockIn, type StockInPrintSelection } from "./stockIn";
 import { useStore } from "./store";
 
@@ -250,9 +251,12 @@ export function EntityPage({ kind }: { kind: Kind }) {
   };
 
   const remove = async (id: string) => {
-    if (confirm("Delete this item? This cannot be undone."))
-      await store.remove(kind, id);
-    window.focus();
+    const confirmed = await confirmAction(
+      "This cannot be undone.",
+      { title: "Delete item?", confirmLabel: "Delete", danger: true },
+    );
+    if (!confirmed) return;
+    await store.remove(kind, id);
     window.setTimeout(() => searchRef.current?.focus(), 0);
   };
 
@@ -914,8 +918,9 @@ export function SettingsPage() {
               className="btn"
               onClick={async () => {
                 if (
-                  confirm(
+                  await confirmAction(
                     "Importing replaces current data after creating a safety backup. Continue?",
+                    { title: "Import backup?", confirmLabel: "Import" },
                   )
                 ) {
                   await window.receiptStudio.importBackup();
@@ -943,7 +948,7 @@ export function SettingsPage() {
               className="btn"
               onClick={async () => {
                 await window.receiptStudio.diagnostics();
-                alert("Diagnostics copied");
+                notify("Diagnostics copied");
               }}
             >
               Copy diagnostics
@@ -1060,7 +1065,7 @@ function LoyaltySettings({
             loyalty: value,
             updatedAt: new Date().toISOString(),
           });
-          alert("Loyalty settings saved.");
+          notify("Loyalty settings saved.");
         }}
       >
         Save loyalty settings
